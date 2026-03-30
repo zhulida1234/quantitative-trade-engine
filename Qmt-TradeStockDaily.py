@@ -9,7 +9,7 @@ QMT数据下载脚本
 import pandas as pd
 from xtquant import xtdata
 import time
-from db_config import get_connection, insert_stock_data, DB_CONFIG, TABLE_NAME
+from db_config import insert_stock_data, DB_CONFIG, TABLE_NAME
 
 
 # 数据下载参数配置

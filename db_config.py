@@ -10,7 +10,7 @@ _env_path = Path(__file__).parent / '.env'
 _env = dotenv_values(_env_path)
 
 
-TABLE_NAME = "DAILY_STOCK_DATA"
+TABLE_NAME = "trade_stock_daily"
 # 数据库配置
 DB_CONFIG = {
     'host': _env.get('DB_HOST', 'localhost'),
@@ -39,7 +39,7 @@ def insert_stock_data(df, stock_code, stock_name=''):
         return 0
     insert_sql = f"""
             INSERT IGNORE INTO {TABLE_NAME} 
-            (stock_code, stock_name, date, open, high, low, close, volume)
+            (stock_code, stock_name, date, open, high, low, close, volume, amount)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """
 
@@ -53,7 +53,8 @@ def insert_stock_data(df, stock_code, stock_name=''):
             row.get('high'),
             row.get('low'),
             row['close'],
-            row.get('volume')
+            row.get('volume'),
+            row.get('amount')
         ))
 
     affected = execute_many(insert_sql, data_tuples)

@@ -52,21 +52,75 @@ def fetch_financial_data():
         
         # 直接在SQL中应用所有筛选条件
         query = f"""
+        WITH ranked_data AS (
+            SELECT 
+                stock_code,
+                report_date,
+                roe,
+                gross_margin,
+                debt_ratio,
+                operating_cashflow,
+                revenue,
+                 -- 计算净利润同比增长率
+                CASE 
+                    WHEN LAG(net_profit) OVER (
+                        PARTITION BY stock_code 
+                        ORDER BY report_date
+                    ) IS NOT NULL
+                    AND LAG(net_profit) OVER (
+                        PARTITION BY stock_code 
+                        ORDER BY report_date
+                    ) != 0
+                    THEN ROUND(
+                        (net_profit - LAG(net_profit) OVER (
+                            PARTITION BY stock_code 
+                            ORDER BY report_date
+                        )) * 100.0 / 
+                        ABS(LAG(net_profit) OVER (
+                            PARTITION BY stock_code 
+                            ORDER BY report_date
+                        )), 2
+                    )
+                    ELSE NULL
+                END AS net_profit_yoy,  -- 净利润同比增长率(%)
+                CASE 
+                    WHEN revenue IS NOT NULL 
+                         AND revenue > 0 
+                         AND operating_cashflow IS NOT NULL
+                    THEN operating_cashflow * 1.0 / revenue * 100
+                    ELSE NULL 
+                END AS ocf_to_revenue_min,
+                -- 为每个股票按报告期倒序排名
+                ROW_NUMBER() OVER (
+                    PARTITION BY stock_code 
+                    ORDER BY report_date DESC
+                ) AS rn
+            FROM {TABLE_NAME}
+            WHERE 1=1
+                -- 基础数据校验
+                AND roe IS NOT NULL
+                AND gross_margin IS NOT NULL
+                AND debt_ratio IS NOT NULL
+                AND operating_cashflow IS NOT NULL
+                AND revenue IS NOT NULL
+        )
         SELECT 
             stock_code,
-            stock_name,
-            end_date,
+            report_date,
             roe,
-            netprofit_yoy,
-            grossprofit_margin,
-            debt_to_assets,
-            ocf_to_revenue
-        FROM {TABLE_NAME}
-        WHERE roe >= {ROE_MIN}
-          AND netprofit_yoy >= {NETPROFIT_YOY_MIN}
-          AND grossprofit_margin >= {GROSSPROFIT_MARGIN_MIN}
-          AND debt_to_assets <= {DEBT_TO_ASSETS_MAX}
-          AND ocf_to_revenue >= {OCF_TO_REVENUE_MIN}
+            gross_margin,
+            debt_ratio,
+            operating_cashflow,
+            revenue,
+            ocf_to_revenue_min,
+            net_profit_yoy
+        FROM ranked_data
+        WHERE rn = 1  -- 只取每个股票最近一期
+            AND roe >= {ROE_MIN}
+            AND gross_margin >= {GROSSPROFIT_MARGIN_MIN}
+            AND debt_ratio <= {DEBT_TO_ASSETS_MAX}
+            AND ocf_to_revenue_min >= {OCF_TO_REVENUE_MIN}
+            AND net_profit_yoy >= {NETPROFIT_YOY_MIN}
         ORDER BY roe DESC, stock_code
         """
         
@@ -117,8 +171,8 @@ def main():
         print("\n" + "=" * 60)
         print("达标股票（按 ROE 排序）：")
         print("=" * 60)
-        disp_cols = ['stock_code', 'stock_name', 'end_date', 'roe', 'netprofit_yoy', 'grossprofit_margin',
-                     'debt_to_assets', 'ocf_to_revenue']
+        disp_cols = ['stock_code', 'report_date', 'roe', 'gross_margin',
+                     'debt_ratio', 'operating_cashflow', 'revenue', 'ocf_to_revenue_min', 'net_profit_yoy']
         disp_cols = [c for c in disp_cols if c in selected.columns]
         print(selected[disp_cols].head(20).to_string(index=False))
 

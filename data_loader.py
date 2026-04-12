@@ -310,7 +310,7 @@ def plot_backtest(result, stock_code='', title=''):
     """
     import matplotlib.pyplot as plt
     import matplotlib
-    matplotlib.rcParams['font.sans-serif'] = ['SimHei']
+    matplotlib.rcParams['font.sans-serif'] = ['Arial Unicode MS']
     matplotlib.rcParams['axes.unicode_minus'] = False
 
     os.makedirs('outputs', exist_ok=True)
